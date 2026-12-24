@@ -16,8 +16,16 @@ func TestSecurity_DownloadTwseDelisted(t *testing.T) {
 
 func TestSecurity_DownloadTpexDelisted(t *testing.T) {
 	client := twstock.NewClient()
-	_, err := client.Security.DownloadTpexDelisted(0)
+	securities, err := client.Security.DownloadTpexDelisted(0)
 	if err != nil {
 		t.Fatalf("DownloadTpex returned error: %v", err)
+	}
+	if len(securities) == 0 {
+		t.Fatal("DownloadTpex returned no delisted securities")
+	}
+	for i, security := range securities {
+		if security.Code == "" || security.Name == "" || security.Market != twstock.TPEx {
+			t.Errorf("record %d is incomplete: %+v", i, security)
+		}
 	}
 }
