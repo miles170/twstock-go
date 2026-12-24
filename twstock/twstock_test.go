@@ -28,6 +28,7 @@ func setup() (client *Client, mux *http.ServeMux, teardown func()) {
 	client.tpexBaseURL = url
 	client.misTwseBaseURL = url
 	client.isinTwseBaseURL = url
+	client.taifexBaseURL = url
 
 	return client, mux, server.Close
 }
