@@ -24,6 +24,7 @@ const (
 	defaultTpexBaseURL     = "https://www.tpex.org.tw"
 	defaultMisTwseBaseURL  = "https://mis.twse.com.tw/"
 	defaultIsinTwseBaseURL = "https://isin.twse.com.tw"
+	defaultTaifexBaseURL   = "https://www.taifex.com.tw"
 )
 
 // A Client manages communication with the API.
@@ -40,6 +41,8 @@ type Client struct {
 
 	isinTwseBaseURL *url.URL
 	isinTwseDecoder transform.Transformer
+
+	taifexBaseURL *url.URL
 
 	// Services used for talking to different parts of the API.
 	MarketData *MarketDataService
@@ -87,6 +90,8 @@ func NewClient() *Client {
 
 		isinTwseBaseURL: mustParseURL(defaultIsinTwseBaseURL),
 		isinTwseDecoder: traditionalchinese.Big5.NewDecoder(),
+
+		taifexBaseURL: mustParseURL(defaultTaifexBaseURL),
 	}
 	c.MarketData = &MarketDataService{client: c}
 	c.Security = &SecurityService{client: c}

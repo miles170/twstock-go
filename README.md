@@ -5,7 +5,7 @@
 [![Test Coverage](https://codecov.io/gh/miles170/twstock-go/branch/main/graph/badge.svg)](https://codecov.io/gh/miles170/twstock-go)
 [![Code Climate](https://codeclimate.com/github/miles170/twstock-go/badges/gpa.svg)](https://codeclimate.com/github/miles170/twstock-go)
 
-從 [台灣證券交易所 (TWSE)](https://www.twse.com.tw/zh/) 及 [證券櫃檯買賣中心 (TPEx)](https://www.tpex.org.tw/web/) 下載台股資料的 Go 套件。
+從 [台灣證券交易所 (TWSE)](https://www.twse.com.tw/zh/)、[證券櫃檯買賣中心 (TPEx)](https://www.tpex.org.tw/web/) 及 [臺灣期貨交易所 (TAIFEX)](https://www.taifex.com.tw/) 下載台灣股市與期貨資料的 Go 套件。
 
 ## Installation
 
@@ -128,6 +128,27 @@ otc, err := client.MarketData.DownloadMarginBalance(twstock.TPEx, date, 5)
 回傳 `MarginBalance`：`Date` 為交易日期，`FinancingAmount` 統一為新臺幣「元」，`ShortSellingLots` 為「張」。上市來源以仟元提供金額，上櫃來源以億元提供金額，換算使用 decimal；上櫃原始金額保留兩位小數，換算後精度為百萬元。
 
 上市 API 可回傳早於 `2026/08/03` 的歷史餘額；上櫃儀表板資料自該日起提供。資料不足時回傳實際筆數，不補零或改查其他日期。無資料、日期超出 API 查詢範圍、HTTP／連線、JSON 及欄位格式錯誤的處理與擔保維持率方法相同。
+
+### 期貨三大法人交易與未平倉口數
+
+> 最早資料：期交所僅提供**查詢當日往前近 3 年**的滾動歷史資料（例如於 `2026/12/24` 最早可查至 `2023/12/25` 附近；微台 `TMF` 自 `2024/07/29` 上市日起提供）。超出 3 年視窗，或於當日盤後資料尚未公布前查詢當日日期，皆會回傳 `twstock.ErrDateOutOffRange`。
+
+從[臺灣期貨交易所 (TAIFEX)](https://www.taifex.com.tw/) 下載三大法人區分各期貨契約的每日交易口數與未平倉口數（單次查詢區間最多 366 個日曆天）。
+
+```go
+start := civil.Date{Year: 2026, Month: time.December, Day: 1}
+end := civil.Date{Year: 2026, Month: time.December, Day: 23}
+
+// contract 傳入空字串一次下載全部期貨契約（含 TX、MTX、TMF 等）。
+all, err := client.MarketData.DownloadFuturesInstitutionalPositions(start, end, "")
+
+// 亦可指定期交所商品代碼（例如 "TXF"、"MXF"、"TMF"）由上游篩選。
+txf, err := client.MarketData.DownloadFuturesInstitutionalPositions(start, end, "TXF")
+```
+
+回傳 `FuturesInstitutionalPosition`：`Date` 為交易日期，`Contract` 為期交所契約代碼（如 `TX`、`MTX`、`TMF`），`Institution` 為法人別（`twstock.InstitutionForeign`、`twstock.InstitutionTrust`、`twstock.InstitutionDealer`），並包含當日多／空／淨交易口數（`Trading*Lots`）與多／空／淨未平倉口數（`OpenInterest*Lots`）。
+
+無效日期、結束日早於起始日或區間超過 365 天會回傳錯誤。查無資料時可用 `errors.Is(err, twstock.ErrNoData)` 判斷；超出期交所可查日期範圍時回傳 `twstock.ErrDateOutOffRange`。
 
 ## License
 
