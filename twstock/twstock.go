@@ -35,7 +35,6 @@ type Client struct {
 	twseDecoder transform.Transformer
 
 	tpexBaseURL *url.URL
-	tpexDecoder transform.Transformer
 
 	misTwseBaseURL *url.URL
 
@@ -83,7 +82,6 @@ func NewClient() *Client {
 		twseDecoder: transform.Nop,
 
 		tpexBaseURL: mustParseURL(defaultTpexBaseURL),
-		tpexDecoder: transform.Nop,
 
 		misTwseBaseURL: mustParseURL(defaultMisTwseBaseURL),
 

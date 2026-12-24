@@ -2,6 +2,8 @@ package twstock
 
 import (
 	"fmt"
+	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -108,7 +110,8 @@ const (
 	// 上櫃證券國際證券辨識號碼一覽表
 	tpexSecuritiesPath = "/isin/C_public.jsp?strMode=4"
 	// 終止上櫃公司
-	tpexDelistedSecuritiesPath = "/web/regular_emerging/deListed/de-listed_companies.php"
+	tpexDelistedSecuritiesPath = "/www/zh-tw/company/deListed"
+	tpexDelistedPageSize       = 10
 )
 
 // 從台灣證卷交易所下載上市及上櫃國際證券資料
@@ -162,37 +165,46 @@ func (s *SecurityService) DownloadTwseDelisted() ([]DelistedSecurity, error) {
 
 // 從證券櫃檯買賣中心下載下櫃的國際證券資料
 func (s *SecurityService) DownloadTpexDelisted(page int) ([]DelistedSecurity, error) {
+	if page < 0 {
+		return nil, fmt.Errorf("invalid page: %d", page)
+	}
 	u, err := s.client.tpexBaseURL.Parse(tpexDelistedSecuritiesPath)
 	if err != nil {
 		return nil, err
 	}
-	req, err := s.client.NewRequest("POST", u.String(), fmt.Sprintf("stk_code=&select_year=ALL&topage=%d&DELIST_REASON=-1", page+1))
+	body := url.Values{
+		"code":          {""},
+		"date":          {"ALL"},
+		"reason":        {"-1"},
+		"response":      {"json"},
+		"paging-offset": {strconv.Itoa(page * tpexDelistedPageSize)},
+		"paging-size":   {strconv.Itoa(tpexDelistedPageSize)},
+	}.Encode()
+	req, err := s.client.NewRequest("POST", u.String(), body)
 	if err != nil {
 		return nil, err
 	}
-	doc, err := s.client.DoTransformToDocument(req, s.client.twseDecoder)
-	if err != nil {
+	resp := &tpexResponse{}
+	if _, err := s.client.Do(req, resp); err != nil {
 		return nil, err
+	}
+	if resp.Stat != "ok" {
+		return nil, fmt.Errorf("invalid state: %s", resp.Stat)
+	}
+	if len(resp.Tables) != 1 {
+		return nil, fmt.Errorf("failed parsing delisted security tables")
 	}
 	delistedSecurities := []DelistedSecurity{}
-	doc.Find("table").First().Find("tr").EachWithBreak(func(i int, s *goquery.Selection) bool {
-		elements := s.Find("td")
-		length := len(elements.Nodes)
-		// 標題
-		if length == 3 {
-			return true
+	for _, data := range resp.Tables[0].Data {
+		if len(data) < 2 {
+			return nil, fmt.Errorf("failed parsing security fields")
 		}
-		if length != 4 {
-			err = fmt.Errorf("failed parsing security fields")
-			return false
+		code := strings.TrimSpace(string(data[0]))
+		name := strings.TrimSpace(string(data[1]))
+		if code == "" || name == "" {
+			return nil, fmt.Errorf("failed parsing security fields")
 		}
-		code := strings.TrimSpace(elements.Eq(0).Text())
-		name := strings.TrimSpace(elements.Eq(1).Find("a").Text())
 		delistedSecurities = append(delistedSecurities, DelistedSecurity{code, name, TPEx})
-		return true
-	})
-	if err != nil {
-		return nil, err
 	}
 	return delistedSecurities, nil
 }
